@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juno daily brief</title>
+<meta name="claude:search" content="A prototype daily report from Juno, an AI associate PM, that ranks the top professional services issues and the top customer insights found in Slack for one product area. Pick a product area, a lookback window and how many items to show; each ranked item expands to show its cited Slack evidence. Styled like a product changelog with a green headline band, and runs on sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eef5f1);--mute:light-dark(#5b5f66,#9fb3a8);--line:light-dark(#e4e6ea,#1d3328);--mist:light-dark(#eafaf2,#0d2419);--green:#00a862;--onG:#fff;--card:light-dark(#fff,#0b1c14);--warn:light-dark(#b42318,#ff8a7a);--amber:light-dark(#8a5a00,#ffcf6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0;line-height:1.1}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05}
+h2{font-size:24px}
+h3{font-size:18px;line-height:1.3}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header .wrap{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:end;justify-content:space-between}
+.meta{color:var(--mute);margin:8px 0 0}
+.ctl{display:flex;flex-wrap:wrap;gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+select,button{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:0 12px}
+button{cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.hero{background:var(--green);color:var(--onG)}
+.hero p.k{margin:0 0 10px;font-weight:600;opacity:.9}
+.hero h2{font-size:clamp(26px,3.4vw,40px);max-width:24ch;line-height:1.1}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px;border-top:1px solid rgba(255,255,255,.4);padding-top:18px}
+.figs b{display:block;font:600 clamp(28px,3.4vw,40px)/1 "Space Grotesk",sans-serif}
+.figs span{font-size:14px;opacity:.92}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.sec h2{margin-bottom:4px}
+.sec>p{color:var(--mute);margin:0 0 16px}
+ol.items{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.it{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card)}
+.top{display:flex;gap:12px;align-items:start}
+.rk{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 16px "Space Grotesk",sans-serif;background:var(--mist);color:var(--ink)}
+.it:first-child .rk{background:var(--green);color:#fff}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--mist)}
+.tag.High,.tag.Churn{color:var(--warn);font-weight:600}
+.tag.Med,.tag.Pain{color:var(--amber);font-weight:600}
+.tag.New,.tag.Rising{background:var(--green);color:#fff}
+.bar{height:6px;border-radius:3px;background:var(--mist);margin:10px 0 6px}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--green)}
+.nx{margin:8px 0 0;font-size:15px}
+.nx b{font-weight:600}
+.cite{font-size:13px;color:var(--mute);margin:6px 0 0}
+details{margin-top:8px}
+summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px;display:flex;align-items:center}
+.ev{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px}
+.ev li{font-size:14px;border-left:3px solid var(--green);padding:4px 0 4px 10px}
+.ev small{display:block;color:var(--mute);font-size:13px}
+.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px);background:var(--mist)}
+.side ul{margin:8px 0 0;padding-left:20px}
+.side li{margin-bottom:8px}
+.empty{color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+.scroll{overflow-x:auto}
+pre{white-space:pre-wrap;background:var(--mist);padding:14px;border-radius:10px;font-size:13px;max-height:360px;overflow:auto}
+.note{font-size:13px;color:var(--mute)}
+#toast{font-size:14px;color:var(--green);font-weight:600;min-height:20px}
+@media(max-width:820px){.cols,.side{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div>
+   <h1>Juno daily brief</h1>
+   <p class="meta" id="meta">Monday 14 December 2026 · 08:00</p>
+  </div>
+  <div class="ctl">
+   <label for="area">Product area<select id="area"></select></label>
+   <label for="win">Look back<select id="win"><option value="24">Last 24 hours</option><option value="72" selected>Last 3 days</option><option value="168">Last 7 days</option></select></label>
+   <label for="n">Show top<select id="n"><option>3</option><option selected>5</option></select></label>
+  </div>
+ </div>
+</header>
+
+<section class="band hero" aria-live="polite">
+ <div class="wrap">
+  <p class="k" id="hk">Top issue today</p>
+  <h2 id="headline"></h2>
+  <div class="figs" id="figs"></div>
+ </div>
+</section>
+
+<main>
+ <div class="band"><div class="wrap cols">
+  <section class="sec">
+   <h2>Issues raised by professional services</h2>
+   <p>From #ps-escalations, #ps-delivery and implementation threads. Ranked by severity, recency and how many accounts are hit.</p>
+   <ol class="items" id="ps"></ol>
+  </section>
+  <section class="sec">
+   <h2>Customer insights from Slack</h2>
+   <p>From #customer-feedback, #cs-voice-of-customer and shared customer channels. Ranked by signal type, recency and account reach.</p>
+   <ol class="items" id="cx"></ol>
+  </section>
+ </div></div>
+
+ <div class="band side"><div class="wrap cols" style="grid-column:1/-1">
+  <section>
+   <h2>Needs clarification</h2>
+   <ul id="clar"></ul>
+  </section>
+  <section>
+   <h2>Handed to the human PM</h2>
+   <ul id="hand"></ul>
+  </section>
+ </div></div>
+
+ <div class="band"><div class="wrap">
+  <h2>Share the brief</h2>
+  <p class="meta">Juno drafts; you post. This is the Slack-ready text for the selected area and window.</p>
+  <p><button class="pri" id="copy">Copy as Slack message</button> <span id="toast" role="status"></span></p>
+  <pre id="md"></pre>
+
+  <details>
+   <summary>How Juno ranks items</summary>
+   <ul>
+    <li>Each Slack message in the window counts once, weighted by age: last 24 hours ×1.0, 1–3 days ×0.6, older ×0.3.</li>
+    <li>PS issues are multiplied by severity (High ×3, Med ×2, Low ×1). Customer insights by type (churn risk ×3, pain point ×2, feature request ×1.5, praise ×1).</li>
+    <li>Each distinct account adds 1.5, so a problem hitting five customers beats one customer posting five times.</li>
+    <li><b>New</b> means first seen in the last 24 hours. <b>Rising</b> means more mentions in the last 24 hours than in the 48 before.</li>
+    <li>Messages Juno can't classify go to Needs clarification. Anything about contracts, legal or a regulator goes to the human PM and is never ranked.</li>
+   </ul>
+  </details>
+  <details>
+   <summary id="rawsum">All Slack signals in this window</summary>
+   <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Channel</th><th>Account</th><th>Message</th><th>Juno filed it under</th></tr></thead><tbody id="raw"></tbody></table></div>
+  </details>
+  <p class="note">Sample data: RocketShip, its accounts, channels, Jira keys and messages are made up for this prototype. In production Juno reads Slack through a read-only connector.</p>
+ </div></div>
+</main>
+
+<script>
+{
+const NOW=new Date(2026,11,14,8,0);
+const AREAS={
+ int:{name:"Integrations",
+  themes:{
+   sf:{k:"ps",t:"Salesforce sync drops custom fields after the 4.2 upgrade",sev:"High",jira:"INT-482",own:"Integrations eng on-call",nx:"Confirm the field-mapping regression in INT-482 and give PS a rollback script today"},
+   wh:{k:"ps",t:"Webhook retries flood customer endpoints during outages",sev:"High",jira:"INT-471",own:"Platform reliability",nx:"Add exponential backoff and a retry cap; share an ETA with PS"},
+   sso:{k:"ps",t:"SAML SSO setup takes PS two or more days per customer",sev:"Med",jira:"INT-455",own:"PS onboarding lead",nx:"Publish a tested Okta and Azure AD setup checklist"},
+   api:{k:"ps",t:"API rate limits block bulk historical imports during onboarding",sev:"Med",jira:"INT-490",own:"unknown",nx:"Decide whether onboarding tenants get a temporary higher limit"},
+   doc:{k:"ps",t:"HubSpot connector docs still describe the old auth flow",sev:"Low",jira:"DOC-118",own:"Docs team",nx:"Update the HubSpot setup page"},
+   sbx:{k:"ps",t:"No sandbox to test integrations before go-live",sev:"Low",jira:"unknown",own:"unknown",nx:"Size a sandbox tenant option for Q1 planning"},
+   rt:{k:"cx",t:"Admins want near-real-time sync instead of hourly batches",typ:"Feature request",nx:"Add to the Q1 sync roadmap review with the accounts as references"},
+   err:{k:"cx",t:"Admins can't see why a sync failed",typ:"Pain point",nx:"Scope a sync error log in the admin console"},
+   zap:{k:"cx",t:"Two accounts are using Zapier to work around missing triggers",typ:"Churn risk",nx:"Ask CS for a call with both accounts this week"},
+   tms:{k:"cx",t:"Repeated requests for a Microsoft Teams connector",typ:"Feature request",nx:"Count requests against the Slack connector's adoption"},
+   wiz:{k:"cx",t:"The new connector setup wizard is landing well",typ:"Praise",nx:"Share with the team; reuse the pattern for SSO setup"}
+  },
+  s:[
+   [3,"sf","#ps-escalations","Northwind Logistics","Northwind's custom fields stopped syncing after we moved them to 4.2. Opportunity stage is blank on 3k records."],
+   [6,"sf","#ps-escalations","Bluefin Health","Same as Northwind: Bluefin lost Account.Region__c mapping overnight after the upgrade."],
+   [14,"sf","#ps-delivery","Acme Retail","Holding Acme's go-live until the Salesforce custom field issue is fixed. Is there a workaround?"],
+   [30,"sf","#ps-escalations","Kestrel Bank","Kestrel reporting missing custom fields since Friday, looks like INT-482."],
+   [50,"sf","#ps-delivery","Northwind Logistics","Northwind exec sponsor asking daily for an ETA on the sync fix."],
+   [9,"wh","#ps-escalations","Harbor Freight Co","Our retries hit Harbor's endpoint 40k times in an hour during their outage. Their infosec flagged it."],
+   [40,"wh","#ps-escalations","Pinecrest Insurance","Pinecrest asked us to disable webhooks until retries are capped."],
+   [96,"wh","#ps-delivery","Bluefin Health","Webhook storm again on Bluefin's side, they had to rate-limit us."],
+   [20,"sso","#ps-delivery","Acme Retail","Spent most of two days on Acme's Azure AD SAML config. The attribute mapping docs are wrong."],
+   [60,"sso","#ps-delivery","Kestrel Bank","Kestrel SSO: third call with their IT, still failing on the NameID format."],
+   [120,"sso","#ps-delivery","Orchid Telecom","Orchid's Okta setup took 2.5 days. We need a checklist."],
+   [26,"api","#ps-delivery","Orchid Telecom","Orchid's 5-year history import keeps hitting 429s. At this rate it takes 9 days."],
+   [70,"api","#ps-delivery","Pinecrest Insurance","Pinecrest import throttled. Can onboarding tenants get a higher limit?"],
+   [44,"doc","#ps-delivery","Harbor Freight Co","HubSpot doc still shows API keys, customer got confused. HubSpot moved to private apps."],
+   [130,"sbx","#ps-delivery","Kestrel Bank","Kestrel wants to test the Salesforce integration somewhere other than prod."],
+   [4,"rt","#customer-feedback","Bluefin Health","Bluefin: 'Hourly is too slow, our care teams need feedback in Salesforce within minutes.'"],
+   [18,"rt","#cs-voice-of-customer","Acme Retail","Acme ops lead asked again about real-time sync on the QBR."],
+   [55,"rt","#customer-feedback","Orchid Telecom","Orchid asking whether a streaming option is on the roadmap."],
+   [100,"rt","#customer-feedback","Northwind Logistics","Northwind would pay for faster sync."],
+   [7,"err","#customer-feedback","Kestrel Bank","Kestrel admin: 'The sync says Failed with no reason. I have to open a ticket every time.'"],
+   [35,"err","#shared-pinecrest","Pinecrest Insurance","Pinecrest admin can't tell which records failed or why."],
+   [80,"err","#cs-voice-of-customer","Harbor Freight Co","Harbor wants a downloadable error log for failed syncs."],
+   [11,"zap","#cs-voice-of-customer","Harbor Freight Co","Harbor built Zapier flows because we don't trigger on survey close. CSM worried about renewal."],
+   [28,"zap","#cs-voice-of-customer","Pinecrest Insurance","Pinecrest also using Zapier as a stopgap and asked if we 'plan to fix triggers or should they plan around us'."],
+   [65,"tms","#customer-feedback","Orchid Telecom","Orchid would like alerts in Microsoft Teams, they don't use Slack."],
+   [140,"tms","#customer-feedback","Kestrel Bank","Teams connector request from Kestrel."],
+   [22,"wiz","#customer-feedback","Acme Retail","Acme admin said the new HubSpot setup wizard took 10 minutes, previously a half day."],
+   [90,"wiz","#customer-feedback","Orchid Telecom","Orchid liked the new connector wizard."],
+   [16,"?","#ps-delivery","Bluefin Health","Bluefin is unhappy about the thing from last week, can someone pick this up?"],
+   [33,"!","#ps-escalations","Kestrel Bank","Kestrel's legal team says the renewal contract needs EU data residency for the Salesforce sync."]
+  ],
+  q:{"?":"Which issue does 'the thing from last week' mean for Bluefin Health?","!":"Contract and data-residency terms for Kestrel Bank's renewal"}
+ },
+ dash:{name:"Analytics dashboards",
+  themes:{
+   pdf:{k:"ps",t:"Scheduled PDF exports fail for dashboards over 20 widgets",sev:"High",jira:"DASH-312",own:"Reporting eng",nx:"Reproduce with the Lumen tenant and confirm whether DASH-312 covers it"},
+   slow:{k:"ps",t:"Dashboards take 15 seconds or more to load for tenants with 2M+ records",sev:"High",jira:"DASH-298",own:"Query performance team",nx:"Share the caching plan with PS so they can set expectations"},
+   rls:{k:"ps",t:"Row-level permissions are too open by default in new tenants",sev:"Med",jira:"DASH-305",own:"unknown",nx:"Change the default and check existing new tenants for exposure"},
+   mig:{k:"ps",t:"Legacy reports must be rebuilt by hand during migration",sev:"Med",jira:"DASH-260",own:"PS migration lead",nx:"Decide whether to fund an import tool or a PS migration package"},
+   tz:{k:"ps",t:"Daily rollups use UTC, not the tenant's time zone",sev:"Low",jira:"DASH-319",own:"Reporting eng",nx:"Confirm the fix date in DASH-319"},
+   drill:{k:"cx",t:"Customers want to drill from a chart to the raw responses",typ:"Feature request",nx:"Prototype drill-through on the score trend chart"},
+   exec:{k:"cx",t:"Executives say dashboards are too slow to use in meetings",typ:"Pain point",nx:"Pair with DASH-298; ask two execs to test the cached build"},
+   mob:{k:"cx",t:"Dashboard layout breaks on phones, where execs read it",typ:"Pain point",nx:"Audit the five most-viewed dashboards at 390px"},
+   leave:{k:"cx",t:"One account is moving reporting to its own BI tool",typ:"Churn risk",nx:"CS to find out what the BI tool gives them that we don't"},
+   ai:{k:"cx",t:"Interest in AI-written summaries on dashboards",typ:"Feature request",nx:"Add to discovery; collect three example summaries customers want"},
+   bench:{k:"cx",t:"The new benchmark widget is getting praise",typ:"Praise",nx:"Use as a case study in the next release note"}
+  },
+  s:[
+   [2,"pdf","#ps-escalations","Lumen Hotels","Lumen's Monday exec PDF failed again. Their dashboard has 26 widgets."],
+   [12,"pdf","#ps-escalations","Granite Energy","Granite scheduled export blank since the weekend."],
+   [31,"pdf","#ps-delivery","Saffron Foods","Saffron export times out at 21 widgets, works at 19."],
+   [75,"pdf","#ps-escalations","Lumen Hotels","Lumen CFO missed the weekly PDF, PS manually exported it."],
+   [5,"slow","#ps-escalations","Granite Energy","Granite's main dashboard takes 18s. They have 3.1M responses."],
+   [27,"slow","#ps-delivery","Meridian Airlines","Meridian go-live demo was painful, 20s loads."],
+   [58,"slow","#ps-escalations","Lumen Hotels","Lumen asking whether performance is fixed in the next release."],
+   [15,"rls","#ps-delivery","Saffron Foods","Found that Saffron regional managers could see all regions. Default RLS is wide open."],
+   [62,"rls","#ps-delivery","Tidewater Schools","Same RLS default issue at Tidewater, caught it before launch."],
+   [45,"mig","#ps-delivery","Meridian Airlines","Meridian has 140 legacy reports, all manual rebuilds. That's three weeks of PS time."],
+   [110,"mig","#ps-delivery","Tidewater Schools","Tidewater migration slipping because of report rebuilds."],
+   [38,"tz","#ps-delivery","Meridian Airlines","Meridian daily numbers are off because rollups cut at UTC midnight."],
+   [8,"drill","#customer-feedback","Granite Energy","Granite: 'I see the score dropped, now let me click and read why.'"],
+   [21,"drill","#cs-voice-of-customer","Lumen Hotels","Lumen wants to click a bar and see the comments behind it."],
+   [52,"drill","#customer-feedback","Saffron Foods","Saffron asked for drill-down again."],
+   [85,"drill","#customer-feedback","Tidewater Schools","Drill to raw responses request from Tidewater."],
+   [10,"exec","#shared-lumen","Lumen Hotels","Lumen COO: 'I gave up opening it in our ops review, too slow.'"],
+   [47,"exec","#cs-voice-of-customer","Granite Energy","Granite execs now ask analysts for screenshots instead of opening dashboards."],
+   [24,"mob","#customer-feedback","Meridian Airlines","Meridian VP reads dashboards on phone between flights, charts overlap."],
+   [66,"mob","#customer-feedback","Lumen Hotels","Mobile layout broken for Lumen GMs."],
+   [19,"leave","#cs-voice-of-customer","Saffron Foods","Saffron is piping our data into their own BI tool and may drop our dashboards at renewal."],
+   [36,"ai","#customer-feedback","Granite Energy","Granite asked if dashboards could write a weekly summary paragraph."],
+   [125,"ai","#customer-feedback","Meridian Airlines","Meridian interested in AI summaries on the exec view."],
+   [29,"bench","#customer-feedback","Tidewater Schools","Tidewater loved the new benchmark widget, shared it with their board."],
+   [13,"?","#cs-voice-of-customer","Meridian Airlines","Meridian says 'the numbers don't match'. Not sure which numbers or which report."],
+   [41,"!","#ps-escalations","Tidewater Schools","Tidewater's district says state regulators require a data retention report, can we commit to it in the SOW?"]
+  ],
+  q:{"?":"Which report and numbers does Meridian Airlines mean by 'the numbers don't match'?","!":"Regulator data-retention commitment in Tidewater Schools' SOW"}
+ }
+};
+const W=h=>h<=24?1:h<=72?.6:.3;
+const SEV={High:3,Med:2,Low:1},TYP={"Churn risk":3,"Pain point":2,"Feature request":1.5,"Praise":1};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ago=h=>h<24?h+"h ago":Math.round(h/24)+"d ago";
+const ref=x=>"[Slack: "+x[2]+" · "+ago(x[0])+"]";
+const $=id=>document.getElementById(id);
+$("area").innerHTML=Object.entries(AREAS).map(([k,a])=>`<option value="${k}">${esc(a.name)}</option>`).join("");
+try{const s=JSON.parse(localStorage.getItem("juno-brief")||"{}");for(const k of ["area","win","n"])if(s[k]&&[...$(k).options].some(o=>o.value==s[k]))$(k).value=s[k]}catch(e){}
+
+function rank(A,kind,win){
+ return Object.entries(A.themes).filter(([,t])=>t.k==kind).map(([id,t])=>{
+  const all=A.s.filter(x=>x[1]==id),sig=all.filter(x=>x[0]<=win);
+  if(!sig.length)return null;
+  const accts=[...new Set(sig.map(x=>x[3]))];
+  const mult=kind=="ps"?SEV[t.sev]:TYP[t.typ];
+  const score=sig.reduce((a,x)=>a+W(x[0])*mult,0)+accts.length*1.5;
+  const first=Math.max(...all.map(x=>x[0]));
+  const d1=all.filter(x=>x[0]<=24).length,d2=all.filter(x=>x[0]>24&&x[0]<=72).length;
+  const trend=first<=24?"New":d1>d2?"Rising":"Ongoing";
+  return {id,...t,sig:sig.sort((a,b)=>a[0]-b[0]),accts,score,trend};
+ }).filter(Boolean).sort((a,b)=>b.score-a.score);
+}
+
+function card(x,i,max){
+ const lab=x.k=="ps"?`<span class="tag ${x.sev}">${x.sev} severity</span>`:`<span class="tag ${x.typ.split(" ")[0]}">${esc(x.typ)}</span>`;
+ const cites=(x.jira&&x.jira!="unknown"?"["+x.jira+"] ":"")+x.sig.slice(0,2).map(ref).join(" ");
+ return `<li class="it"><div class="top"><span class="rk">${i+1}</span><div>
+  <h3>${esc(x.t)}</h3>
+  <div class="tags">${lab}<span class="tag ${x.trend}">${x.trend}</span><span class="tag">${x.sig.length} mention${x.sig.length>1?"s":""}</span><span class="tag">${x.accts.length} account${x.accts.length>1?"s":""}</span></div>
+ </div></div>
+ <div class="bar" title="Score ${x.score.toFixed(1)}"><i style="width:${Math.round(x.score/max*100)}%"></i></div>
+ <p class="nx"><b>Next step:</b> ${esc(x.nx)}${x.own?` · <b>Owner:</b> ${esc(x.own)}`:""}</p>
+ <p class="cite">${esc(cites)}</p>
+ <details><summary>Evidence from ${x.accts.map(esc).join(", ")}</summary><ul class="ev">${x.sig.map(s=>`<li>${esc(s[4])}<small>${esc(s[2])} · ${esc(s[3])} · ${ago(s[0])}</small></li>`).join("")}</ul></details>
+ </li>`;
+}
+
+function render(){
+ const A=AREAS[$("area").value],win=+$("win").value,n=+$("n").value;
+ try{localStorage.setItem("juno-brief",JSON.stringify({area:$("area").value,win,n}))}catch(e){}
+ const ps=rank(A,"ps",win),cx=rank(A,"cx",win);
+ const inWin=A.s.filter(x=>x[0]<=win);
+ const max=Math.max(1,...ps.concat(cx).map(x=>x.score));
+ const P=ps.slice(0,n),C=cx.slice(0,n);
+ $("ps").innerHTML=P.length?P.map((x,i)=>card(x,i,max)).join(""):'<li class="empty">No PS issues found in this window.</li>';
+ $("cx").innerHTML=C.length?C.map((x,i)=>card(x,i,max)).join(""):'<li class="empty">No customer insights found in this window.</li>';
+ const cl=inWin.filter(x=>x[1]=="?"),hd=inWin.filter(x=>x[1]=="!");
+ $("clar").innerHTML=cl.length?cl.map(x=>`<li>${esc(A.q["?"])} Ask the poster in ${esc(x[2])}. ${esc(ref(x))}</li>`).join(""):'<li class="empty">Nothing ambiguous in this window.</li>';
+ $("hand").innerHTML=hd.length?hd.map(x=>`<li>${esc(A.q["!"])}. Juno does not handle contracts, legal or regulators. ${esc(ref(x))}</li>`).join(""):'<li class="empty">Nothing handed over in this window.</li>';
+ const t=P[0];
+ $("hk").textContent="Top PS issue in "+A.name;
+ $("headline").textContent=t?`${t.t}: ${t.accts.length} account${t.accts.length>1?"s":""} affected, ${t.trend.toLowerCase()}`:"No PS issues in this window";
+ const accts=new Set(inWin.map(x=>x[3])),chans=new Set(inWin.map(x=>x[2]));
+ $("figs").innerHTML=[[inWin.length,"Slack threads scanned"],[chans.size,"channels"],[accts.size,"accounts mentioned"],[ps.filter(x=>x.sev=="High").length,"high-severity PS issues"]].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join("");
+ $("meta").textContent=`Monday 14 December 2026 · 08:00 · ${A.name} · ${$("win").selectedOptions[0].text.toLowerCase()}`;
+ const lab={};for(const [k,v] of Object.entries(A.themes))lab[k]=v.t;lab["?"]="Needs clarification";lab["!"]="Handed to PM";
+ $("rawsum").textContent=`All ${inWin.length} Slack signals in this window`;
+ $("raw").innerHTML=inWin.slice().sort((a,b)=>a[0]-b[0]).map(x=>`<tr><td>${ago(x[0])}</td><td>${esc(x[2])}</td><td>${esc(x[3])}</td><td>${esc(x[4])}</td><td>${esc(lab[x[1]])}</td></tr>`).join("");
+ const line=x=>`${x.t} (${x.k=="ps"?x.sev:x.typ}, ${x.trend}, ${x.accts.length} acct${x.accts.length>1?"s":""}). Next: ${x.nx} ${x.jira&&x.jira!="unknown"?"["+x.jira+"] ":""}${ref(x.sig[0])}`;
+ $("md").textContent=[`*Juno daily brief · ${A.name} · 2026-12-14*  _DRAFT, NOT SENT_`,`Sources: ${inWin.length} Slack threads across ${chans.size} channels · Coverage gaps: none`,"",`*Top PS issues*`,...P.map((x,i)=>`${i+1}. ${line(x)}`),"",`*Top customer insights*`,...C.map((x,i)=>`${i+1}. ${line(x)}`),...(cl.length?["","*Needs clarification*",...cl.map(x=>"• "+A.q["?"]+" "+ref(x))]:[]),...(hd.length?["","*Handed to human PM*",...hd.map(x=>"• "+A.q["!"]+" "+ref(x))]:[])].join("\n");
+ $("toast").textContent="";
+}
+for(const k of ["area","win","n"])$(k).addEventListener("change",render);
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("md").textContent);$("toast").textContent="Copied. Draft only: nothing was posted."}catch(e){$("toast").textContent="Copy was blocked. Select the text below instead."}});
+render();
+}
+</script>
+</body>
+</html>
