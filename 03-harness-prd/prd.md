@@ -11,11 +11,11 @@ RocketShip PMs need this handled: Juno's role and task is to reduce the amount o
 | Surface | What the build does today |
 |---|---|
 | 01 Context | Full slack threads relating to customer insights and Insights from professional services, Product Requests, Raw Signals, Our Product… |
-| 02 Tools | It can read all issues (Read) It can prioritize which issues raised and which key deviations are worth addressing first (Draft) and write… |
-| 03 Loop | One pass per batch of signals right now |
+| 02 Tools | Read Slack and Jira; rank and draft the brief (draft); save it as a private draft (write). No send. |
+| 03 Loop | One pass per batch of signals right now (1 turn per batch) |
 | 04 Memory | Historical top issues/requests raised so we can understand if we are seeing the same pattern crop up again and again |
-| 05 Permissions | read auto · draft auto · write auto · send confirm |
-| 06 Verification | Manual Verification, a sniff test |
+| 05 Permissions | read auto · draft auto · write auto (private draft only) · send confirm · post to shared customer channels blocked |
+| 06 Verification | Automatic citation and unknown-field check, then Manual Verification, a sniff test |
 
 ## 01 Context · Data Requirements
 
@@ -23,9 +23,23 @@ RocketShip PMs need this handled: Juno's role and task is to reduce the amount o
 
 Full slack threads relating to customer insights and Insights from professional services, Product Requests, Raw Signals, Our Product Strategy One-pager to understand context, and our sales pipeline snapshot
 
+| Source | System | Status in the prototype |
+|---|---|---|
+| PS Slack threads | Slack: #ps-escalations, #ps-delivery, implementation threads | Connected (sample data) |
+| Customer insight Slack threads | Slack: #customer-feedback, #cs-voice-of-customer, shared customer channels | Connected (sample data) |
+| Jira | Jira keys cited on PS issues | Connected (sample data) |
+| Product Requests | _System not named yet_ | Not connected. Shown as a coverage gap. |
+| Raw Signals | _System not named yet_ | Not connected. Shown as a coverage gap. |
+| Product Strategy one-pager | _Location not named yet_ | Not connected. Shown as a coverage gap. |
+| Sales pipeline snapshot | _System not named yet_ | Not connected. Shown as a coverage gap. |
+
+**Deliberate exclusions:** Juno does not rank or act on contract, legal or regulator threads. It lists them under "Handed to the human PM" with a citation.
+
 **How fresh must it be**
 
 It should be refreshed every 15 minutes to ensure we have the latest data as we have constant updates coming through, if a source is unreachable, an error message should be sent to myself to review
+
+Every brief prints a "Coverage gaps" line built from each source's status (not connected or unreachable). When a connected source is unreachable, the brief shows an error banner and marks the affected list as an error, not as an empty result.
 
 ## 02 Tools · System Capabilities
 
@@ -33,9 +47,15 @@ It should be refreshed every 15 minutes to ensure we have the latest data as we 
 
 It can read all issues (Read) It can prioritize which issues raised and which key deviations are worth addressing first (Draft) and write this in an update (write)
 
+| Verb | Side-effect class | What it touches |
+|---|---|---|
+| Read Slack threads and Jira keys | read | Sources listed in 01 Context |
+| Classify, group, rank and draft the brief | draft | Nothing outside the brief |
+| Save the brief as a private draft | write | A private draft only the PM can see. Nothing shared. |
+
 **Deliberate omissions**
 
-Send, I want to approve personally before updating
+Send, I want to approve personally before updating. Juno has no send tool: after the PM approves the exact text, Juno copies it and the PM posts it.
 
 ## 03 Loop · AI Costs & Latency
 
@@ -43,9 +63,17 @@ Send, I want to approve personally before updating
 
 One pass per batch of signals right now
 
+- **Turn ceiling:** 1 turn per batch.
+- **Batch:** one product area over the chosen look-back window (24 hours, 3 days or 7 days), as the prototype builds it.
+- **Escalation triggers:** a thread Juno can't classify goes to "Needs clarification". A contract, legal or regulator thread goes to "Handed to the human PM". A failed source or model call stops the brief and shows the error state.
+
 **Latency and cost target**
 
 If we do not get a response back within 30 seconds, we will enter an error state. Our goal should be 15 seconds or less
+
+**Cost target:** _Not set yet. The PM needs to set it before the model is connected._
+
+The prototype times each brief and shows the time against the 15-second goal. It has a test switch that shows the 30-second error state. It makes no model call yet, so the time it shows is not model latency.
 
 ## 04 Memory · Data Requirements
 
@@ -57,6 +85,11 @@ Historical top issues/requests raised so we can understand if we are seeing the 
 
 One year expiry. Human outranks the agent output
 
+- **Scope:** per PM, per product area.
+- **What is stored:** for each brief, the date, the product area and the stable IDs of the ranked themes. Each item shows how many earlier briefs it appeared in.
+- **Human feedback:** each item has "Useful" and "Not mine" buttons. "Not mine" takes the item out of the brief and puts it under "Hidden by you", where the PM can undo it. The PM's mark overrides Juno's ranking.
+- **Expiry:** history, feedback and private drafts older than one year are deleted.
+
 ## 05 Permissions · AI Risks & Mitigations
 
 **The permission tier**
@@ -67,10 +100,15 @@ One year expiry. Human outranks the agent output
 | draft | auto |
 | write | auto |
 | send | confirm |
+| post to shared customer channels | blocked |
 
 **Justification**
 
 Make a draft, which can be published once approved and vetted as accurate
+
+- **write · auto:** the write target is a private draft only the PM can see, so an automatic write can't reach anyone else.
+- **send · confirm:** the PM sees the exact final text and approves it. Juno then copies it, and the PM posts it.
+- **post to shared customer channels · blocked:** Juno never posts where customers can read it, even with approval.
 
 ## 06 Verification · AI Testing & Measurement
 
@@ -78,9 +116,21 @@ Make a draft, which can be published once approved and vetted as accurate
 
 Manual Verification, a sniff test
 
+Before the brief is shown, an automatic check runs:
+
+| Check | Bar | If it fails |
+|---|---|---|
+| Every ranked item cites a Slack message or Jira key | 100% of items | The item is left out of the brief and counted in the check results |
+| Owner or Jira key is "unknown" | Allowed, never guessed | The item is flagged "Check: …" in the brief and in the draft for the PM to review |
+| Every connected source responded | All connected sources | Error banner, and the affected list shows an error |
+
+The PM's sniff test comes after this check.
+
 **Failure behavior**
 
 An error state must be displayed if there is ever a failure
+
+A failed source or model call looks different from an empty result. If the model gives no answer within 30 seconds, no draft is produced, the save and approve buttons are turned off, and nothing is written to memory.
 
 ## Eval plan
 
@@ -90,20 +140,26 @@ _Stub. Module 6 fills this in: golden set, pass thresholds, and regression caden
 
 Any capability not in the verb list above, and any action tiered `blocked`. Both are decisions on the record, not omissions.
 
+- Sending or posting the brief. The PM posts it after approving.
+- Posting to shared customer channels (`blocked`).
+- Ranking or acting on contract, legal or regulator threads.
+
 ## Gaps the audit found
 
-Checked against `02-prototype/prototype.md` and `02-prototype/daily-report.html`. The prototype runs on hard-coded sample data with no model or connector in the loop, so several spec elements cannot be exercised yet. Where the spec is silent, the gap says so rather than filling in a value.
+Checked against `02-prototype/prototype.md` and `02-prototype/daily-report.html`. Each gap names the spec element, the change, and where it was made. The PM decided the write tier, the write target, the blocked action, and to keep the unconnected sources. Facts nobody has supplied are still marked open.
 
-1. **01 Context · Required sources.** The spec lists Slack threads, Product Requests, Raw Signals, the Product Strategy one-pager and the sales pipeline snapshot. The prototype reads only Slack messages from PS and customer channels; Jira keys appear as citations only. The strategy one-pager and pipeline snapshot are not used anywhere, and "Product Requests" and "Raw Signals" are not named as systems. **Change (harness):** name the system behind each source, and add the strategy one-pager to the prompt's context so ranking can weigh it, or remove it from the spec.
-2. **01 Context · Exclusions.** The spec names no exclusions. The prototype already excludes contract, legal and regulator threads by handing them to the human PM. **Change (harness):** record that handoff rule in the spec as a deliberate exclusion.
-3. **01 Context · Freshness and unreachable sources.** The spec asks for a 15-minute refresh and an error message to the PM when a source is unreachable. The prototype is a static daily brief with a fixed timestamp, and its Slack draft always prints "Coverage gaps: none". **Change (prototype):** compute the Coverage gaps line from each source's fetch status, and show an error banner when a source fails, instead of the fixed "none".
-4. **02 Tools · Write verb.** The spec lists "write this in an update" as an auto-tier write, but does not name where the update is written. The prototype has no write: it renders a draft and copies it to the clipboard. **Change (harness):** name the write target (system and location) before the write tool is built.
-5. **05 Permissions · Write tier vs. justification.** `write` is tiered `auto`, while the justification says output is published "once approved and vetted as accurate". If the write lands anywhere others can see, those two disagree. **Change (harness):** set `write` to `confirm`, or state that the write target is private to the PM.
-6. **05 Permissions · Send confirm.** `send` is tiered `confirm`, but the prototype has no send at all: the PM copies and posts by hand, and the draft is labelled DRAFT, NOT SENT. **Change (prototype):** when send is built, add an explicit approve-and-send step that shows the final text; until then, the spec should say send is human-only.
-7. **03 Loop · Turn ceiling and escalation.** "One pass per batch" sets no turn ceiling and no escalation trigger, and the batch size is not defined. In the prototype, ambiguous messages go to Needs clarification, which acts as an escalation path. **Change (harness):** write "1 turn per batch" as the ceiling, define the batch (for example, the look-back window per product area), and name Needs clarification and the PM handoff as the escalation triggers.
-8. **03 Loop · Latency and cost.** The spec sets a 30-second error state and a 15-second goal but no cost target. The prototype makes no model call, so latency cannot be measured. **Change (prototype):** when the model is connected, time each brief and show the error state at 30 seconds. Add a cost target to the spec.
-9. **04 Memory · What persists.** The spec wants a year of historical top issues to spot repeat patterns. The prototype persists only the UI settings (area, window, top-N) in browser `localStorage`, and its New/Rising/Ongoing trend tags come from at most 7 days of sample data. **Change (harness):** store each brief's ranked themes with a stable theme ID and date, so "same issue as yesterday" (named in the debrief) and year-long repeats can be matched, and expire entries after one year.
-10. **04 Memory · Human outranks agent.** The spec says a human outranks the agent, but the prototype gives the PM no way to correct a ranking, theme or owner. **Change (prototype):** add the per-item "useful" / "not mine" control from the debrief, and store the PM's correction over the model's output.
-11. **06 Verification · The check before output ships.** "Manual verification, a sniff test" has no bar for pass or fail. The prompt already requires a citation for every item and "unknown" rather than a guess. **Change (prototype):** before the draft is shown, check automatically that every ranked item has at least one Slack or Jira citation, and flag items whose owner or Jira key is "unknown" for the PM's review.
-12. **06 Verification · Failure behavior.** The spec requires an error state on any failure. The prototype's only error message is for a blocked clipboard copy; an empty list reads "No PS issues found in this window", which looks the same whether there were no signals or the source failed. **Change (prototype):** show a separate error state for a failed source or model call, distinct from an empty result.
-13. **Out of scope · Blocked tier.** No side-effect class is tiered `blocked`, so the only out-of-scope items are verbs missing from the list. **Change (harness):** state explicitly whether any action (for example, posting to shared customer channels) is `blocked`.
+| # | Spec element | Change | Where | Status |
+|---|---|---|---|---|
+| 1 | 01 Context · Required sources | Listed each source with its system and status. The four sources with no connected system show as coverage gaps in every brief. | Both | Fixed. Systems for Product Requests, Raw Signals, the strategy one-pager and the pipeline snapshot are still **open**. |
+| 2 | 01 Context · Exclusions | Recorded the contract, legal and regulator handoff as a deliberate exclusion. | Harness | Fixed |
+| 3 | 01 Context · Freshness and unreachable sources | The Coverage gaps line now comes from source status, not a fixed "none". An unreachable source shows an error banner. | Prototype | Fixed. The 15-minute refresh needs live connectors and is still **open**. |
+| 4 | 02 Tools · Write verb | Write target named: a private draft only the PM can see. Added a "Save private draft" button. | Both | Fixed |
+| 5 | 05 Permissions · Write tier vs. justification | Kept `write` at `auto`, because the write is private to the PM. | Harness | Fixed |
+| 6 | 05 Permissions · Send confirm | Added a review step: the PM approves the exact text before Juno copies it. Juno still never posts. | Prototype | Fixed |
+| 7 | 03 Loop · Turn ceiling and escalation | Set 1 turn per batch, defined the batch, and named the escalation triggers. | Harness | Fixed |
+| 8 | 03 Loop · Latency and cost | The prototype times each brief and can simulate the 30-second error state. | Prototype | Partly fixed. Real latency needs a model call. The cost target is still **open**. |
+| 9 | 04 Memory · What persists | Stores the theme IDs and date of each brief per product area, shows repeats, and deletes entries after one year. | Both | Fixed in the browser. Production storage is still **open**. |
+| 10 | 04 Memory · Human outranks agent | Added "Useful" and "Not mine" on each item. "Not mine" hides the item, and the PM can undo it. | Prototype | Fixed |
+| 11 | 06 Verification · The check before output ships | Added an automatic check for citations and unknown fields, with a bar, ahead of the PM's sniff test. | Both | Fixed |
+| 12 | 06 Verification · Failure behavior | Errors now look different from empty results. A model failure produces no draft and turns off save and approve. | Prototype | Fixed |
+| 13 | Out of scope · Blocked tier | Posting to shared customer channels is tiered `blocked`. | Harness | Fixed |
