@@ -66,3 +66,13 @@ Sources: <n> Slack threads across <n> channels · Coverage gaps: <list or none>
 - **What worked:** Scoring PS issues and customer insights separately keeps a noisy feature request from drowning out a high-severity escalation. Counting distinct accounts stops one customer who posts a lot from dominating the list. The New and Rising tags make a daily cadence useful instead of repetitive.
 - **What broke / felt like a toy:** The themes and their wording are hard-coded. The real risk is whether a model groups messages consistently from one day to the next. The ranking weights are guesses, not yet checked against what PMs actually act on. The data is sample data, not real Slack or Jira.
 - **What I'd change next pass:** Connect Slack read-only for one real channel and one product area. Let the model do the grouping, with a "same issue as yesterday" memory. Have one PM label a week of briefs to tune the weights, which feeds the M5 rubric. Add a feedback control on each item ("useful" / "not mine") to learn the product-area boundary.
+
+## Audit fixes (Module 3)
+
+These changes close the gaps listed in [`03-harness-prd/prd.md`](../03-harness-prd/prd.md):
+
+- **Sources panel.** Shows each source's status. Sources that aren't connected appear in the draft's "Coverage gaps" line. A prototype-only switch simulates an unreachable Slack source or a model timeout at 30 seconds, so you can see the error states.
+- **Error states.** A failed source or model call shows an error banner and error rows, which look different from an empty result. If the model fails, no draft is produced and nothing is saved.
+- **Checks before this brief ships.** Every ranked item must have a citation, or it is left out. Items whose owner or Jira key is "unknown" are flagged for the PM to review.
+- **Write and send.** "Save private draft" is an automatic, private write. "Review and approve for posting" shows the exact text before Juno copies it. Juno never posts, and posting to shared customer channels is blocked.
+- **Memory and feedback.** Each brief's ranked theme IDs are saved per product area. "Useful" and "Not mine" on each item let the PM override the ranking, and hidden items can be restored. Everything expires after one year. In the prototype, this is stored in the browser.

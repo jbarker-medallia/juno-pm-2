@@ -66,6 +66,18 @@ th{font-weight:600;color:var(--mute)}
 pre{white-space:pre-wrap;background:var(--mist);padding:14px;border-radius:10px;font-size:13px;max-height:360px;overflow:auto}
 .note{font-size:13px;color:var(--mute)}
 #toast{font-size:14px;color:var(--green);font-weight:600;min-height:20px}
+.tag.flag{color:var(--amber);font-weight:600;border:1px solid currentColor}
+.tag.ok{color:var(--green);font-weight:600}.tag.bad{color:var(--warn);font-weight:600}
+li.err{color:var(--warn);font-weight:600}
+.alert{background:light-dark(#fde8e6,#3a1512);color:var(--warn);padding:14px max(5vw,16px);font-weight:500}
+.alert[hidden],#approve[hidden]{display:none}
+.fb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button.sm{min-height:36px;font-size:14px;padding:0 10px}
+button[aria-pressed=true]{background:var(--mist);border-color:var(--green)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.checks{list-style:none;padding:0;margin:8px 0 16px;display:grid;gap:6px;font-size:15px}
+.checks b{display:inline-block;min-width:5.5em}
+#approve{border:2px solid var(--green);border-radius:10px;padding:4px 14px;margin:8px 0}
 @media(max-width:820px){.cols,.side{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
@@ -86,6 +98,7 @@ pre{white-space:pre-wrap;background:var(--mist);padding:14px;border-radius:10px;
   </div>
  </div>
 </header>
+<div class="alert" id="alert" role="alert" hidden></div>
 
 <section class="band hero" aria-live="polite">
  <div class="wrap">
@@ -120,10 +133,33 @@ pre{white-space:pre-wrap;background:var(--mist);padding:14px;border-radius:10px;
   </section>
  </div></div>
 
+ <div class="band"><div class="wrap cols">
+  <section>
+   <h2>Sources</h2>
+   <p class="meta">What Juno read for this brief, and what it can't read yet.</p>
+   <div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Detail</th><th>Status</th></tr></thead><tbody id="srcs"></tbody></table></div>
+   <p><label for="sim">Test a failure (prototype only)<select id="sim"><option value="">All connected sources up</option><option value="slack-ps">Slack PS channels unreachable</option><option value="slack-cx">Slack customer channels unreachable</option><option value="model">Model gives no answer in 30 seconds</option></select></label></p>
+   <p class="note" id="lat"></p>
+  </section>
+  <section>
+   <h2>Memory and your feedback</h2>
+   <p class="meta" id="mem"></p>
+   <p>Mark an item <b>Not mine</b> and it leaves the brief: your call outranks Juno's ranking. Feedback and history expire after one year.</p>
+   <h3>Hidden by you</h3>
+   <ul id="hid"></ul>
+  </section>
+ </div></div>
+
  <div class="band"><div class="wrap">
   <h2>Share the brief</h2>
-  <p class="meta">Juno drafts; you post. This is the Slack-ready text for the selected area and window.</p>
-  <p><button class="pri" id="copy">Copy as Slack message</button> <span id="toast" role="status"></span></p>
+  <p class="meta">Juno saves drafts privately on its own. Posting needs your approval, and you post it yourself. Juno never posts in shared customer channels.</p>
+  <h3 style="margin-top:16px">Checks before this brief ships</h3>
+  <ul class="checks" id="checks"></ul>
+  <p><button id="save">Save private draft</button> <button class="pri" id="review">Review and approve for posting</button> <span id="toast" role="status"></span></p>
+  <div id="approve" hidden>
+   <p><b>Approve this exact text for posting?</b> Juno copies it; you post it.</p>
+   <p><button class="pri" id="yes">Approve and copy</button> <button id="no">Cancel</button></p>
+  </div>
   <pre id="md"></pre>
 
   <details>
@@ -264,47 +300,124 @@ function rank(A,kind,win){
  }).filter(Boolean).sort((a,b)=>b.score-a.score);
 }
 
+const TODAY="2026-12-14",YEAR=365*864e5;
+const SOURCES=[
+ {id:"slack-ps",name:"Slack PS channels",note:"#ps-escalations, #ps-delivery"},
+ {id:"slack-cx",name:"Slack customer channels",note:"#customer-feedback, #cs-voice-of-customer, shared customer channels"},
+ {id:"jira",name:"Jira",note:"Keys cited on items"},
+ {id:"reqs",name:"Product Requests",note:"System not named yet",off:1},
+ {id:"rawsig",name:"Raw Signals",note:"System not named yet",off:1},
+ {id:"strat",name:"Product Strategy one-pager",note:"",off:1},
+ {id:"pipe",name:"Sales pipeline snapshot",note:"",off:1}
+];
+const isPS=c=>c.startsWith("#ps-");
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fresh=at=>NOW-new Date(at+"T00:00")<YEAR;
+const FB=store.get("juno-feedback",{});for(const k in FB)if(!fresh(FB[k].at))delete FB[k];
+let curKey="";
+
 function card(x,i,max){
  const lab=x.k=="ps"?`<span class="tag ${x.sev}">${x.sev} severity</span>`:`<span class="tag ${x.typ.split(" ")[0]}">${esc(x.typ)}</span>`;
  const cites=(x.jira&&x.jira!="unknown"?"["+x.jira+"] ":"")+x.sig.slice(0,2).map(ref).join(" ");
+ const flags=x.flags.map(f=>`<span class="tag flag">Check: ${esc(f)}</span>`).join("");
+ const seen=x.seen?`<span class="tag">Seen in ${x.seen} earlier brief${x.seen>1?"s":""}</span>`:"";
  return `<li class="it"><div class="top"><span class="rk">${i+1}</span><div>
   <h3>${esc(x.t)}</h3>
-  <div class="tags">${lab}<span class="tag ${x.trend}">${x.trend}</span><span class="tag">${x.sig.length} mention${x.sig.length>1?"s":""}</span><span class="tag">${x.accts.length} account${x.accts.length>1?"s":""}</span></div>
+  <div class="tags">${lab}<span class="tag ${x.trend}">${x.trend}</span><span class="tag">${x.sig.length} mention${x.sig.length>1?"s":""}</span><span class="tag">${x.accts.length} account${x.accts.length>1?"s":""}</span>${seen}${flags}</div>
  </div></div>
  <div class="bar" title="Score ${x.score.toFixed(1)}"><i style="width:${Math.round(x.score/max*100)}%"></i></div>
  <p class="nx"><b>Next step:</b> ${esc(x.nx)}${x.own?` · <b>Owner:</b> ${esc(x.own)}`:""}</p>
  <p class="cite">${esc(cites)}</p>
  <details><summary>Evidence from ${x.accts.map(esc).join(", ")}</summary><ul class="ev">${x.sig.map(s=>`<li>${esc(s[4])}<small>${esc(s[2])} · ${esc(s[3])} · ${ago(s[0])}</small></li>`).join("")}</ul></details>
+ <div class="fb"><button class="sm" data-fb="useful" data-id="${x.id}" aria-pressed="${x.fb=="useful"}">Useful</button><button class="sm" data-fb="notmine" data-id="${x.id}">Not mine</button></div>
  </li>`;
 }
 
 function render(){
- const A=AREAS[$("area").value],win=+$("win").value,n=+$("n").value;
- try{localStorage.setItem("juno-brief",JSON.stringify({area:$("area").value,win,n}))}catch(e){}
- const ps=rank(A,"ps",win),cx=rank(A,"cx",win);
- const inWin=A.s.filter(x=>x[0]<=win);
- const max=Math.max(1,...ps.concat(cx).map(x=>x.score));
- const P=ps.slice(0,n),C=cx.slice(0,n);
- $("ps").innerHTML=P.length?P.map((x,i)=>card(x,i,max)).join(""):'<li class="empty">No PS issues found in this window.</li>';
- $("cx").innerHTML=C.length?C.map((x,i)=>card(x,i,max)).join(""):'<li class="empty">No customer insights found in this window.</li>';
+ const t0=performance.now();
+ const key=curKey=$("area").value,A=AREAS[key],win=+$("win").value,n=+$("n").value,sim=$("sim").value;
+ store.set("juno-brief",{area:key,win,n});
+ const st=SOURCES.map(s=>({...s,st:s.off?"not connected":s.id==sim?"unreachable":"ok"}));
+ const down=id=>st.find(s=>s.id==id).st=="unreachable";
+ const modelFail=sim=="model";
+ const failed=st.filter(s=>s.st=="unreachable").map(s=>s.name);
+ if(modelFail)failed.push("Model (no answer within 30 seconds)");
+ $("alert").hidden=!failed.length;
+ $("alert").innerHTML=failed.length?`<b>Error:</b> ${failed.map(esc).join(", ")} failed. ${modelFail?"No brief was produced.":"The brief below is missing this source."} In production Juno sends you this error to review.`:"";
+ $("srcs").innerHTML=st.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.note)}</td><td><span class="tag ${s.st=="ok"?"ok":s.st=="unreachable"?"bad":""}">${s.st}</span></td></tr>`).join("");
+
+ const avail=A.s.filter(x=>!down(isPS(x[2])?"slack-ps":"slack-cx"));
+ const inWin=modelFail?[]:avail.filter(x=>x[0]<=win);
+ const hist=store.get("juno-history",[]).filter(e=>fresh(e.date));
+ const prep=x=>{
+  x.flags=[];if(x.own=="unknown")x.flags.push("owner unknown");if(x.jira=="unknown")x.flags.push("no Jira key");
+  x.cited=!!((x.jira&&x.jira!="unknown")||x.sig.length);
+  x.seen=hist.filter(e=>e.area==key&&e.date<TODAY&&e.ids.includes(x.id)).length;
+  x.fb=FB[key+":"+x.id]?.v;return x};
+ const B={...A,s:avail};
+ const ps=modelFail?[]:rank(B,"ps",win).map(prep),cx=modelFail?[]:rank(B,"cx",win).map(prep);
+ const both=ps.concat(cx);
+ const hidden=both.filter(x=>x.fb=="notmine"),uncited=both.filter(x=>!x.cited);
+ const keep=x=>x.fb!="notmine"&&x.cited;
+ const P=ps.filter(keep).slice(0,n),C=cx.filter(keep).slice(0,n);
+ const max=Math.max(1,...P.concat(C).map(x=>x.score));
+ const empty=(label,src)=>modelFail?`<li class="err">Error: the model gave no answer within 30 seconds, so no ${label} were produced.</li>`
+  :src&&down(src)?`<li class="err">Error: ${esc(st.find(s=>s.id==src).name)} unreachable, so ${label} can't be shown. This is not an empty result.</li>`
+  :`<li class="empty">No ${label} found in this window.</li>`;
+ $("ps").innerHTML=P.length?P.map((x,i)=>card(x,i,max)).join(""):empty("PS issues","slack-ps");
+ $("cx").innerHTML=C.length?C.map((x,i)=>card(x,i,max)).join(""):empty("customer insights","slack-cx");
  const cl=inWin.filter(x=>x[1]=="?"),hd=inWin.filter(x=>x[1]=="!");
- $("clar").innerHTML=cl.length?cl.map(x=>`<li>${esc(A.q["?"])} Ask the poster in ${esc(x[2])}. ${esc(ref(x))}</li>`).join(""):'<li class="empty">Nothing ambiguous in this window.</li>';
- $("hand").innerHTML=hd.length?hd.map(x=>`<li>${esc(A.q["!"])}. Juno does not handle contracts, legal or regulators. ${esc(ref(x))}</li>`).join(""):'<li class="empty">Nothing handed over in this window.</li>';
+ $("clar").innerHTML=cl.length?cl.map(x=>`<li>${esc(A.q["?"])} Ask the poster in ${esc(x[2])}. ${esc(ref(x))}</li>`).join(""):empty("ambiguous threads");
+ $("hand").innerHTML=hd.length?hd.map(x=>`<li>${esc(A.q["!"])}. Juno does not handle contracts, legal or regulators. ${esc(ref(x))}</li>`).join(""):empty("handoffs");
+ $("hid").innerHTML=hidden.length?hidden.map(x=>`<li>${esc(x.t)} <button class="sm" data-fb="undo" data-id="${x.id}">Undo</button></li>`).join(""):'<li class="empty">Nothing hidden.</li>';
+
  const t=P[0];
  $("hk").textContent="Top PS issue in "+A.name;
- $("headline").textContent=t?`${t.t}: ${t.accts.length} account${t.accts.length>1?"s":""} affected, ${t.trend.toLowerCase()}`:"No PS issues in this window";
+ $("headline").textContent=modelFail?"Brief failed: the model gave no answer within 30 seconds":t?`${t.t}: ${t.accts.length} account${t.accts.length>1?"s":""} affected, ${t.trend.toLowerCase()}`:"No PS issues in this window";
  const accts=new Set(inWin.map(x=>x[3])),chans=new Set(inWin.map(x=>x[2]));
  $("figs").innerHTML=[[inWin.length,"Slack threads scanned"],[chans.size,"channels"],[accts.size,"accounts mentioned"],[ps.filter(x=>x.sev=="High").length,"high-severity PS issues"]].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join("");
  $("meta").textContent=`Monday 14 December 2026 · 08:00 · ${A.name} · ${$("win").selectedOptions[0].text.toLowerCase()}`;
  const lab={};for(const [k,v] of Object.entries(A.themes))lab[k]=v.t;lab["?"]="Needs clarification";lab["!"]="Handed to PM";
  $("rawsum").textContent=`All ${inWin.length} Slack signals in this window`;
  $("raw").innerHTML=inWin.slice().sort((a,b)=>a[0]-b[0]).map(x=>`<tr><td>${ago(x[0])}</td><td>${esc(x[2])}</td><td>${esc(x[3])}</td><td>${esc(x[4])}</td><td>${esc(lab[x[1]])}</td></tr>`).join("");
- const line=x=>`${x.t} (${x.k=="ps"?x.sev:x.typ}, ${x.trend}, ${x.accts.length} acct${x.accts.length>1?"s":""}). Next: ${x.nx} ${x.jira&&x.jira!="unknown"?"["+x.jira+"] ":""}${ref(x.sig[0])}`;
- $("md").textContent=[`*Juno daily brief · ${A.name} · 2026-12-14*  _DRAFT, NOT SENT_`,`Sources: ${inWin.length} Slack threads across ${chans.size} channels · Coverage gaps: none`,"",`*Top PS issues*`,...P.map((x,i)=>`${i+1}. ${line(x)}`),"",`*Top customer insights*`,...C.map((x,i)=>`${i+1}. ${line(x)}`),...(cl.length?["","*Needs clarification*",...cl.map(x=>"• "+A.q["?"]+" "+ref(x))]:[]),...(hd.length?["","*Handed to human PM*",...hd.map(x=>"• "+A.q["!"]+" "+ref(x))]:[])].join("\n");
+
+ const gaps=st.filter(s=>s.st!="ok").map(s=>`${s.name} (${s.st})`);
+ const line=x=>`${x.t} (${x.k=="ps"?x.sev:x.typ}, ${x.trend}, ${x.accts.length} acct${x.accts.length>1?"s":""}). Next: ${x.nx} ${x.jira&&x.jira!="unknown"?"["+x.jira+"] ":""}${ref(x.sig[0])}${x.flags.length?" ⚑ Check: "+x.flags.join(", "):""}`;
+ $("md").textContent=modelFail?"No draft: the brief failed. See the error at the top of the page.":[`*Juno daily brief · ${A.name} · ${TODAY}*  _DRAFT, NOT SENT_`,`Sources: ${inWin.length} Slack threads across ${chans.size} channels · Coverage gaps: ${gaps.join(", ")||"none"}`,"",`*Top PS issues*`,...(P.length?P.map((x,i)=>`${i+1}. ${line(x)}`):[down("slack-ps")?"Not available: Slack PS channels unreachable.":"None in this window."]),"",`*Top customer insights*`,...(C.length?C.map((x,i)=>`${i+1}. ${line(x)}`):[down("slack-cx")?"Not available: Slack customer channels unreachable.":"None in this window."]),...(cl.length?["","*Needs clarification*",...cl.map(x=>"• "+A.q["?"]+" "+ref(x))]:[]),...(hd.length?["","*Handed to human PM*",...hd.map(x=>"• "+A.q["!"]+" "+ref(x))]:[])].join("\n");
+
+ const flagged=P.concat(C).filter(x=>x.flags.length);
+ const checks=modelFail?[["Fail","The model gave no answer within 30 seconds. Nothing can ship."]]:[
+  [uncited.length?"Fail":"Pass",uncited.length?`${uncited.length} item(s) had no citation and were left out of the brief.`:"Every ranked item cites at least one Slack message or Jira key."],
+  [flagged.length?"Review":"Pass",flagged.length?`${flagged.length} item(s) need your check: `+flagged.map(x=>`${x.t} (${x.flags.join(", ")})`).join("; ")+".":"No item has an unknown owner or Jira key."],
+  [failed.length?"Fail":"Pass",failed.length?`Unreachable: ${failed.join(", ")}.`:"Every connected source responded."],
+  ["Info",`Not connected yet: ${st.filter(s=>s.off).map(s=>s.name).join(", ")}.`]];
+ $("checks").innerHTML=checks.map(([r,m])=>`<li><b>${r}</b> ${esc(m)}</li>`).join("");
+ $("save").disabled=$("review").disabled=modelFail;
+ $("approve").hidden=true;
+
+ if(!modelFail){
+  const h=hist.filter(e=>!(e.date==TODAY&&e.area==key));h.push({date:TODAY,area:key,ids:P.concat(C).map(x=>x.id)});store.set("juno-history",h);
+  const mine=h.filter(e=>e.area==key).map(e=>e.date).sort();
+  $("mem").textContent=`${mine.length} brief${mine.length>1?"s":""} for ${A.name} on record in this browser, oldest ${mine[0]}. Juno compares each item against these to show repeats.`;
+ }else $("mem").textContent="Nothing was saved to memory: the brief failed.";
+ const ms=performance.now()-t0;
+ $("lat").textContent=modelFail?"Simulated model call: no answer within 30 seconds, so Juno shows the error state.":`Built in ${ms<1?"under 1":Math.round(ms)} ms on sample data, with no model call yet. Target: 15 seconds or less. Error state at 30 seconds.`;
  $("toast").textContent="";
 }
-for(const k of ["area","win","n"])$(k).addEventListener("change",render);
-$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("md").textContent);$("toast").textContent="Copied. Draft only: nothing was posted."}catch(e){$("toast").textContent="Copy was blocked. Select the text below instead."}});
+for(const k of ["area","win","n","sim"])$(k).addEventListener("change",render);
+document.querySelector("main").addEventListener("click",e=>{
+ const b=e.target.closest("[data-fb]");if(!b)return;
+ const k=curKey+":"+b.dataset.id,v=b.dataset.fb;
+ if(v=="undo"||(v=="useful"&&FB[k]?.v=="useful"))delete FB[k];else FB[k]={v,at:TODAY};
+ store.set("juno-feedback",FB);render();
+});
+$("save").addEventListener("click",()=>{
+ const d=store.get("juno-drafts",[]).filter(x=>fresh(x.at));d.push({at:TODAY,area:curKey,text:$("md").textContent});store.set("juno-drafts",d);
+ $("toast").textContent=`Saved private draft ${d.length} in this browser. Only you can see it.`;
+});
+$("review").addEventListener("click",()=>{$("approve").hidden=false;$("yes").focus()});
+$("no").addEventListener("click",()=>{$("approve").hidden=true;$("toast").textContent="Not approved. Nothing was copied."});
+$("yes").addEventListener("click",async()=>{$("approve").hidden=true;try{await navigator.clipboard.writeText($("md").textContent);$("toast").textContent="Approved and copied. Post it yourself: Juno never posts."}catch(e){$("toast").textContent="Approved, but copying was blocked. Select the text below instead."}});
 render();
 }
 </script>
